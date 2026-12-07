@@ -1,0 +1,50 @@
+# 一次性同步任务。配合 baidu-oss-sync.timer 定时触发。
+#
+# 之所以用 Type=oneshot 而不是常驻服务：本工具是"跑完就退出"的批处理，
+# 常驻反而会掩盖失败。systemd 会记录每次运行的退出码，便于告警。
+[Unit]
+Description=baidu-oss 百度网盘到 OSS 的增量同步
+Documentation=file:///etc/baidu-oss/README
+# 网络就绪后再启动，否则 OSS/百度域名解析会失败
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/baidu-oss sync \
+    /apps/CHANGE_ME/data \
+    oss://CHANGE_ME_BUCKET/backup/ \
+    --config /etc/baidu-oss/config.yaml \
+    --since 48h \
+    --no-progress \
+    --log-format json
+
+# --- 凭证与状态 ---
+# 令牌与续传状态放在 /var/lib/baidu-oss，而不是 root 的 home，
+# 便于降权运行且不会因为换用户而丢失续传进度。
+Environment=BAIDU_OSS_HOME=/var/lib/baidu-oss
+StateDirectory=baidu-oss
+CacheDirectory=baidu-oss
+
+# --- 失败处理 ---
+# 单个文件失败时工具会跑完其余文件并以非 0 退出；重启没有意义
+# （重跑同一条命令才会续传），所以不做自动 Restart，只保留日志。
+Restart=no
+TimeoutStartSec=6h
+
+# --- 加固 ---
+# 这个任务只需要网络，不需要碰任何本地文件（除了状态目录）
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+# 内存分片中转，按 part_size × concurrency × part_concurrency 估算并留余量
+MemoryMax=2G
+
+[Install]
+WantedBy=multi-user.target

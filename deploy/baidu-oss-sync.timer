@@ -1,0 +1,17 @@
+# 定时触发同步。
+#
+# 用 Persistent=true：如果 ECS 在计划时间点正好关机/重启，
+# 开机后会立即补跑一次，不会漏掉这一轮。
+[Unit]
+Description=baidu-oss 增量同步定时器（每天 03:30）
+Documentation=man:baidu-oss
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+# 加随机延迟，避免多台 ECS 同一秒一起打百度接口触发限流（errno=31034）
+RandomizedDelaySec=15m
+Unit=baidu-oss-sync.service
+
+[Install]
+WantedBy=timers.target

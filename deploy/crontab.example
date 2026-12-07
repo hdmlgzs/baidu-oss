@@ -1,0 +1,27 @@
+# baidu-oss crontab 示例
+#
+# 安装：crontab -e 后粘贴需要的行。
+# 如果已经用了 systemd timer（deploy/baidu-oss-sync.timer），就不需要 cron。
+#
+# 说明：
+#   --no-progress   关闭进度条的 \r 刷新，日志文件才不会被控制字符污染
+#   --log-format json  便于接 Filebeat/Loki 等日志采集
+#   >> ... 2>&1     stdout 和 stderr 都要收，失败原因在 stderr
+
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+BAIDU_OSS_HOME=/var/lib/baidu-oss
+
+# ── 每天 03:30 增量同步近 48 小时的变更 ─────────────────────────────
+30 3 * * * /usr/local/bin/baidu-oss sync /apps/MyApp/data oss://my-bucket/backup/ --config /etc/baidu-oss/config.yaml --since 48h --no-progress --log-format json >> /var/log/baidu-oss.log 2>&1
+
+# ── 每周日 04:30 清理超过 7 天的遗留分片上传（这些在 OSS 里照常计费）──
+# 先用 --dry-run 观察一轮，确认无误再去掉 --dry-run
+30 4 * * 0 /usr/local/bin/baidu-oss resume clean --all --older-than 168h --yes --config /etc/baidu-oss/config.yaml >> /var/log/baidu-oss.log 2>&1
+
+# ── 每天 05:00 体检，把结果留档便于排查 ────────────────────────────
+0 5 * * * /usr/local/bin/baidu-oss doctor --config /etc/baidu-oss/config.yaml >> /var/log/baidu-oss-doctor.log 2>&1
+
+# ── 每 12 小时刷新一次令牌（access_token 有效期 30 天，通常不必手动刷）──
+# 注意：refresh_token 单次有效且刷新失败即作废，不要多台机器共用同一份 token.json
+# 0 */12 * * * /usr/local/bin/baidu-oss auth refresh --config /etc/baidu-oss/config.yaml >> /var/log/baidu-oss.log 2>&1

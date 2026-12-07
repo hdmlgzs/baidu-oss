@@ -1,0 +1,21 @@
+# ── 凭证与本地配置（绝不提交）──
+config.yaml
+cookie.json
+token.json
+*.local.yaml
+.env
+
+# ── 构建产物与本地缓存 ──
+/bin/
+/dist/
+/.gopath/
+
+# ── 运行时状态 ──
+/state/
+*.jsonl
+
+# ── 编辑器 / 系统 ──
+.DS_Store
+*.swp
+.idea/
+.vscode/
